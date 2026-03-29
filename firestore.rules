@@ -1,0 +1,96 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function role() {
+      return signedIn() && userDoc().exists() ? userDoc().data.role : null;
+    }
+
+    function isGestor() {
+      return signedIn() && (role() == 'gestor' || role() == 'gestor_global' || role() == 'admin' || role() == 'default');
+    }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // Usuários
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create: if signedIn();
+      allow update: if isSelf(uid) || isGestor();
+      allow delete: if isGestor();
+    }
+
+    // Estrutura mestre
+    match /setores/{id} {
+      allow read: if signedIn();
+      allow create, update, delete: if isGestor();
+    }
+
+    match /areas/{id} {
+      allow read: if signedIn();
+      allow create, update, delete: if isGestor();
+    }
+
+    match /maquinas/{id} {
+      allow read: if signedIn();
+      allow create, update, delete: if isGestor();
+    }
+
+    match /estrutura/{id} {
+      allow read: if signedIn();
+      allow create, update, delete: if isGestor();
+    }
+
+    // Materiais
+    match /materiais/{id} {
+      allow read: if signedIn();
+      allow create, update, delete: if isGestor();
+    }
+
+    // Legado: leitura apenas, para eventual conferência
+    match /materials/{id} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // Operação
+    match /pendencias/{id} {
+      allow read: if signedIn();
+      allow create, update: if signedIn();
+      allow delete: if isGestor();
+    }
+
+    match /tasks/{id} {
+      allow read: if signedIn();
+      allow create, update: if signedIn();
+      allow delete: if isGestor();
+    }
+
+    match /history/{id} {
+      allow read: if signedIn();
+      allow create, update: if signedIn();
+      allow delete: if isGestor();
+    }
+
+    match /config/{id} {
+      allow read: if signedIn();
+      allow create, update, delete: if isGestor();
+    }
+
+    // fallback
+    match /{document=**} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+  }
+}
